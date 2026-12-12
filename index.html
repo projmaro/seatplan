@@ -22,12 +22,38 @@
   </div>
   <div class="bunting" id="bunting" aria-hidden="true"></div>
 
-  <header class="home-header">
+  <!-- 제목 (맨 위) -->
+  <div class="home-title">
     <div class="title-row">
       <span class="deco wiggle" aria-hidden="true">🚗</span>
       <h1 class="title" id="title" aria-label="오늘은 자리바꾸는 날">오늘은 자리바꾸는 날</h1>
       <span class="deco wiggle d2" aria-hidden="true">🎈</span>
     </div>
+  </div>
+
+  <!-- 자리 배치 애니메이션 -->
+  <main class="lot-wrap" id="lotWrap">
+    <div class="lot" id="lot"></div>
+    <div class="done-banner" id="doneBanner" hidden>
+      <div class="done-emo">🎉</div>
+      <div class="done-title">자리 배치 완료!</div>
+      <div class="done-sub">새 자리에서도 사이좋게 지내요 💕</div>
+    </div>
+  </main>
+
+  <!-- 진행 상황 -->
+  <div class="status" id="status">
+    <div class="status-msg" id="statusMsg"></div>
+    <div class="progress" id="progress" hidden>
+      <div class="bar"><i id="progressBar"></i></div>
+      <span id="progressText">0 / 0</span>
+    </div>
+    <button type="button" class="btn btn-orange btn-sm" id="btnSkip" hidden>⏩ 바로 보기</button>
+    <button type="button" class="btn btn-purple btn-sm" id="btnSheet" hidden>📋 자리표 보기</button>
+  </div>
+
+  <!-- 버튼 (아래) -->
+  <header class="home-header">
     <div class="toolbar">
       <button type="button" id="btnArrange" class="btn btn-pink btn-big">🚗 자리배치 시작!</button>
       <button type="button" id="btnSettings" class="btn btn-mint">⚙️ 설정</button>
@@ -41,25 +67,6 @@
       <button type="button" id="btnFull" class="btn btn-white btn-round" title="전체 화면">⛶</button>
     </div>
   </header>
-
-  <div class="status" id="status">
-    <div class="status-msg" id="statusMsg"></div>
-    <div class="progress" id="progress" hidden>
-      <div class="bar"><i id="progressBar"></i></div>
-      <span id="progressText">0 / 0</span>
-    </div>
-    <button type="button" class="btn btn-orange btn-sm" id="btnSkip" hidden>⏩ 바로 보기</button>
-    <button type="button" class="btn btn-purple btn-sm" id="btnSheet" hidden>📋 자리표 보기</button>
-  </div>
-
-  <main class="lot-wrap" id="lotWrap">
-    <div class="lot" id="lot"></div>
-    <div class="done-banner" id="doneBanner" hidden>
-      <div class="done-emo">🎉</div>
-      <div class="done-title">자리 배치 완료!</div>
-      <div class="done-sub">새 자리에서도 사이좋게 지내요 💕</div>
-    </div>
-  </main>
 </section>
 
 <!-- ===================== 설정 화면 ===================== -->
@@ -130,8 +137,9 @@
     <div class="card" id="secBack">
       <h3><span class="num">5</span> 뒷자리 학생 고르기 <small>(선택)</small>
         <button type="button" class="btn btn-white btn-sm push-right" data-clear="back">선택 모두 해제</button></h3>
-      <p class="help">눌러서 고른 학생은 <b>마지막 분단 맨 뒷자리부터</b> 차례로 앉아요.</p>
+      <p class="help">눌러서 고른 학생은 <b>우선순위 차례대로 마지막 분단 맨 뒷자리부터</b> 앉아요. (1순위 = 가장 뒷자리)</p>
       <div id="backPicker" class="chips"></div>
+      <div id="backRank" class="rank-list"></div>
       <p class="info" id="backInfo"></p>
     </div>
 

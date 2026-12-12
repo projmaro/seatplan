@@ -17,10 +17,11 @@
     ['#45b7e8', '#2290c0'], ['#f78fd0', '#d066a8'], ['#b5d943', '#8fb020'], ['#ffd23f', '#d9ad12'],
   ];
   const GROUP_COLORS = ['#ff7aa2', '#ffad1f', '#3cc9a8', '#4fa9ff', '#9d7bff', '#ff8f45', '#6cc77b', '#f27fcb'];
+  // v: 속도(칸/초), gap: 다음 차 출발까지(ms), pause: 두리번거리는 시간(초), detours: 헤매는 횟수 [최소, 최대]
   const SPEEDS = {
-    slow:   { v: 2.4, gap: 1150, turn: 0.28, park: 0.45 },
-    normal: { v: 3.8, gap: 720,  turn: 0.2,  park: 0.35 },
-    fast:   { v: 6.5, gap: 340,  turn: 0.12, park: 0.22 },
+    slow:   { v: 3.6, gap: 600, turn: 0.28, park: 0.45, pause: 0.95, detours: [1, 2] },
+    normal: { v: 5.5, gap: 350, turn: 0.18, park: 0.32, pause: 0.6,  detours: [1, 1] },
+    fast:   { v: 8.5, gap: 150, turn: 0.12, park: 0.2,  pause: 0.4,  detours: [1, 1] },
   };
   const LIMITS = { groups: [1, 8], perRow: [1, 4] };
   // 주차장 크기 단위 (1 = 자리 한 칸의 너비)
@@ -60,6 +61,18 @@
   };
   const seatKey = (r, g, p) => `${r}-${g}-${p}`;
 
+  /* ---------------- 뒷자리 우선순위 ---------------- */
+  // rank 1 = 1순위 = 마지막 분단의 맨 뒷자리
+  const rankOf = (s) => (Number.isFinite(s.rank) ? s.rank : 1e9);
+  function backList(students) {
+    return students.filter((s) => s.pref === 'back').sort((a, b) => rankOf(a) - rankOf(b));
+  }
+  // 순위를 1, 2, 3 ... 으로 다시 매김 (뒷자리가 아닌 학생은 순위 없음)
+  function normalizeRanks(students) {
+    backList(students).forEach((s, i) => { s.rank = i + 1; });
+    students.forEach((s) => { if (s.pref !== 'back') delete s.rank; });
+  }
+
   /* ---------------- 저장 / 불러오기 ---------------- */
   function loadData() {
     const def = { students: [], groups: 3, perRow: 2, speed: 'normal', sound: true, music: true };
@@ -73,8 +86,10 @@
           id: String(s.id || uid()),
           name: s.name.trim().slice(0, 20),
           pref: s.pref === 'front' || s.pref === 'back' ? s.pref : null,
+          rank: Number.isFinite(s.rank) ? s.rank : undefined,
         }))
         .filter((s) => (seen.has(s.id) ? false : (seen.add(s.id), true)));
+      normalizeRanks(students);
       return {
         students,
         groups: clamp(parseInt(raw.groups, 10) || def.groups, ...LIMITS.groups),
@@ -88,6 +103,7 @@
     }
   }
   function save() {
+    normalizeRanks(state.data.students);
     try { localStorage.setItem(STORE_KEY, JSON.stringify(state.data)); } catch (e) { /* 저장 공간 없음 */ }
   }
 
@@ -134,7 +150,7 @@
     };
 
     const front = shuffle(students.filter((s) => s.pref === 'front'));
-    const back = shuffle(students.filter((s) => s.pref === 'back'));
+    const back = backList(students); // 우선순위 순서 (1순위가 맨 뒤)
     const rest = shuffle(students.filter((s) => s.pref !== 'front' && s.pref !== 'back'));
 
     // ① 앞자리: 맨 앞줄부터, 분단마다 골고루 한 명씩 돌아가며 채움
@@ -147,7 +163,7 @@
     }
     assign(front, frontOrder);
 
-    // ② 뒷자리: 마지막 분단의 맨 뒷자리부터 거꾸로 채움
+    // ② 뒷자리: 마지막 분단의 맨 뒷자리부터 거꾸로, 우선순위가 높은 학생부터 채움
     const backOrder = [];
     for (let r = R - 1; r >= 0; r--) {
       for (let g = G - 1; g >= 0; g--) {
@@ -173,7 +189,7 @@
   }
 
   // 설정이 바뀌었는지 확인하는 서명 (이름 수정은 배치를 바꾸지 않음)
-  const planSig = () => JSON.stringify([state.data.groups, state.data.perRow, state.data.students.map((s) => [s.id, s.pref])]);
+  const planSig = () => JSON.stringify([state.data.groups, state.data.perRow, state.data.students.map((s) => [s.id, s.pref, s.rank || 0])]);
 
   function getPlan(fresh) {
     const sig = planSig();
@@ -229,8 +245,10 @@
     }
     const wu = 2 * U.M + (G + 1) * U.AISLE + G * P;
     const hu = 2 * U.M + U.BOARD + U.BOARD_GAP + U.LABEL + R * U.SLOT_H + (R - 1) * U.ROW_GAP + U.ROAD_GAP + U.ROAD;
-    const availW = wrap.clientWidth - 60;
-    const availH = wrap.clientHeight - 30;
+    // 여백(padding)과 그림자를 뺀 실제로 쓸 수 있는 크기
+    const cs = getComputedStyle(wrap);
+    const availW = wrap.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 40;
+    const availH = wrap.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 12;
     const s = Math.max(30, Math.min(availW / wu, availH / hu, 170));
     const px = (u) => u * s;
 
@@ -329,16 +347,136 @@
     renderLot();
     const items = Object.keys(arr.seats).filter((k) => arr.seats[k]).map((k) => ({ key: k, id: arr.seats[k] }));
     const order = shuffle(items); // 출발 순서는 무작위
-    const sp = speed();
-    const anim = { timers: [], movers: new Map(), total: order.length, done: 0 };
+    const anim = { timers: [], movers: new Map(), total: order.length, done: 0, order, next: 0 };
     state.anim = anim;
     statusRun(anim.total);
     bgmDuck(true); // 자동차 소리가 잘 들리게 음악은 작게
     honk();
-    order.forEach((it, i) => {
-      anim.timers.push(setTimeout(() => launch(it, anim), 450 + i * sp.gap));
-    });
-    if (!order.length) finishShow();
+    if (!order.length) { finishShow(); return; }
+    anim.timers.push(setTimeout(() => launchNext(anim), 600));
+  }
+
+  // 자동차는 한 대씩: 앞 차가 자리에 들어가면 다음 차가 출발
+  function launchNext(anim) {
+    if (state.anim !== anim) return;
+    const it = anim.order[anim.next++];
+    if (it) launch(it, anim);
+  }
+
+  /* 자리를 헤매다가 찾아가는 길 만들기
+     - 엉뚱한 통로에 들어갔다가 후진해서 나오기
+     - 도로에서 통로를 지나쳤다가 후진하기
+     - 자기 줄을 지나쳤다가 후진하기
+     - 반대편 자리를 기웃거렸다가 빠져나오기 */
+  function buildPath(g, sp, r, gi, p) {
+    const mid = (g.P - 1) / 2;
+    const ai = p < mid ? gi : p > mid ? gi + 1 : gi + (Math.random() < 0.5 ? 0 : 1);
+    const ax = g.aisleCX(ai);
+    const tx = g.slotCX(gi, p);
+    const ty = g.carCY(r);
+    const dir = tx > ax ? 90 : -90;
+    const v = sp.v * g.s;
+
+    const kf = [];
+    const events = []; // { t, kind, emoji, dur }
+    let x = g.lotW + g.carH * 0.6, y = g.roadY, a = -90, t = 0;
+    const push = () => kf.push({ x, y, a, t });
+    push();
+    const turnTo = (target, dur = sp.turn) => {
+      const d = ((((target - a) % 360) + 540) % 360) - 180; // 가까운 쪽으로 회전
+      if (Math.abs(d) < 1) return;
+      t += dur * (Math.abs(d) > 100 ? 1.6 : 1);
+      a += d;
+      push();
+    };
+    const heading = (dx, dy) => (Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 90 : -90) : (dy > 0 ? 180 : 0));
+    const drive = (nx, ny) => {
+      const dist = Math.hypot(nx - x, ny - y);
+      if (dist < 1) return;
+      turnTo(heading(nx - x, ny - y));
+      t += dist / v;
+      x = nx; y = ny;
+      push();
+    };
+    const reverse = (nx, ny) => { // 방향은 그대로 두고 뒤로
+      const dist = Math.hypot(nx - x, ny - y);
+      if (dist < 1) return;
+      const dur = dist / (v * 0.85);
+      events.push({ t, kind: 'reverse', dur });
+      t += dur;
+      x = nx; y = ny;
+      push();
+    };
+    const think = (emoji) => { // 멈춰서 두리번두리번
+      const w = sp.pause / 4;
+      const base = a;
+      events.push({ t, kind: 'think', emoji, dur: sp.pause + 0.15 });
+      t += w; a = base + 16; push();
+      t += w * 1.5; a = base - 16; push();
+      t += w; a = base; push();
+      t += w * 0.5; push();
+    };
+
+    // 어떤 식으로 헤맬지 고르기
+    const P = g.P, G = g.G, R = g.R;
+    const spanX = (P + U.AISLE) * g.s;
+    const cands = ['wrongAisle'];
+    if (r >= 1) cands.push('overshootRow');
+    if ((dir === 90 && ai >= 1) || (dir === -90 && ai <= G - 1)) cands.push('peek');
+    cands.push('overshootRoad');
+    const [dMin, dMax] = sp.detours;
+    const count = dMin + Math.floor(Math.random() * (dMax - dMin + 1));
+    const pick = new Set(shuffle(cands).slice(0, count));
+
+    // ① 엉뚱한 통로에 들어가 보기
+    if (pick.has('wrongAisle')) {
+      const near = [ai - 1, ai + 1, ai - 2, ai + 2].filter((j) => j >= 0 && j <= G);
+      const j = near[Math.floor(Math.random() * Math.min(2, near.length))];
+      const jx = g.aisleCX(j);
+      const wr = clamp(R - 1 - Math.floor(Math.random() * 2), 0, R - 1);
+      drive(jx, g.roadY);
+      drive(jx, g.carCY(wr));
+      think(Math.random() < 0.5 ? '🤔' : '❓');
+      reverse(jx, g.roadY);
+    }
+    // ② 도로에서 자기 통로를 지나쳤다가 후진
+    if (pick.has('overshootRoad')) {
+      const travel = Math.sign(ax - x) || -1;
+      const ox = clamp(ax + travel * spanX * 0.7, g.aisleCX(0) - g.s * 0.1, g.lotW - g.carH * 0.6);
+      if (Math.abs(ox - ax) > g.s * 0.35) {
+        drive(ox, g.roadY);
+        think('🤔');
+        reverse(ax, g.roadY);
+      } else {
+        drive(ax, g.roadY);
+        think('🤔'); // 지나칠 곳이 없으면 통로 앞에서 망설이기
+      }
+    }
+    drive(ax, g.roadY);
+    // ③ 자기 줄을 지나쳤다가 후진
+    if (pick.has('overshootRow') && r >= 1) {
+      drive(ax, g.carCY(Math.max(0, r - 1 - Math.floor(Math.random() * 2))));
+      think('❓');
+      reverse(ax, ty);
+    }
+    drive(ax, ty);
+    // ④ 반대편 자리를 기웃거리기
+    if (pick.has('peek')) {
+      turnTo(-dir);
+      const px = ax - (dir > 0 ? 1 : -1) * g.s * 0.22;
+      drive(px, ty);
+      think('❓');
+      reverse(ax, ty);
+    }
+    // 찾았다! → 자리로 쏙
+    events.push({ t, kind: 'found', emoji: '❗', dur: 0.7 });
+    t += sp.pause * 0.35;
+    push();
+    turnTo(dir);
+    drive(tx, ty);
+    events.push({ t: Math.max(0, t - 0.18), kind: 'screech' });
+    turnTo(0, sp.park);
+    return { kf, events, T: t };
   }
 
   function launch({ key, id }, anim) {
@@ -349,50 +487,50 @@
     const [r, gi, p] = key.split('-').map(Number);
     const look = arr.looks[id];
     const name = nameOf(arr, id);
-
-    // 가까운 통로 고르기
-    const mid = (g.P - 1) / 2;
-    const ai = p < mid ? gi : p > mid ? gi + 1 : gi + (Math.random() < 0.5 ? 0 : 1);
-    const ax = g.aisleCX(ai);
-    const tx = g.slotCX(gi, p);
-    const ty = g.carCY(r);
-    const dir = tx > ax ? 90 : -90;
-    const v = sp.v * g.s;
-
-    // 입구 → 도로 → 통로 → 자리 (일정한 속도로 이동, 모퉁이에서 회전)
-    const kf = [];
-    let x = g.lotW + g.carH * 0.6, y = g.roadY, a = -90, t = 0;
-    const push = () => kf.push({ x, y, a, t });
-    const moveTo = (nx, ny) => { t += Math.hypot(nx - x, ny - y) / v; x = nx; y = ny; push(); };
-    const turnTo = (na, dur) => { t += dur; a = na; push(); };
-    push();
-    moveTo(ax, g.roadY);
-    turnTo(0, sp.turn);
-    moveTo(ax, ty);
-    turnTo(dir, sp.turn);
-    moveTo(tx, ty);
-    turnTo(0, sp.park);
-    const T = t;
+    const { kf, events, T } = buildPath(g, sp, r, gi, p);
 
     const el = document.createElement('div');
     el.className = 'car mover';
     el.style.setProperty('--car', look.color);
     el.style.setProperty('--car-d', look.dark);
     el.style.transform = `translate(${kf[0].x}px,${kf[0].y}px)`;
-    el.innerHTML = carInner(look) + `<div class="tag">${esc(name)}</div>`;
+    el.innerHTML = carInner(look) + `<div class="tag">${esc(name)}</div><div class="think"></div>`;
     $('#lot').appendChild(el);
     const body = $('.car-body', el);
+    const bubble = $('.think', el);
 
     const opts = { duration: T * 1000, fill: 'forwards' };
     const a1 = el.animate(kf.map((k) => ({ transform: `translate(${k.x}px,${k.y}px)`, offset: k.t / T })), opts);
     const a2 = body.animate(kf.map((k) => ({ transform: `rotate(${k.a}deg)`, offset: k.t / T })), opts);
     const a3 = el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250 });
     anim.movers.set(key, { el, anims: [a1, a2, a3] });
-    statusNow(name, look.emoji);
-
-    // 효과음: 출발할 때 부릉부릉, 자리에 들어갈 때 끼이익
+    statusNow(name, look.emoji, '출발! 부릉부릉~');
     vroom();
-    anim.timers.push(setTimeout(() => { if (state.anim === anim) screech(); }, Math.max(0, (T - sp.park - 0.12) * 1000)));
+
+    // 길을 헤매는 동안의 말풍선, 소리, 안내 문구
+    const later = (sec, fn) => anim.timers.push(setTimeout(() => { if (state.anim === anim) fn(); }, sec * 1000));
+    events.forEach((ev) => {
+      if (ev.kind === 'think' || ev.kind === 'found') {
+        later(ev.t, () => {
+          bubble.textContent = ev.emoji;
+          bubble.classList.remove('show');
+          void bubble.offsetWidth;
+          bubble.classList.add('show');
+          if (ev.kind === 'think') {
+            huh();
+            statusNow(name, look.emoji, ev.emoji === '❓' ? '어? 여기가 아닌가?' : '내 자리가 어디더라~?');
+          } else {
+            ding();
+            statusNow(name, look.emoji, '찾았다! 내 자리!');
+          }
+        });
+        later(ev.t + ev.dur, () => bubble.classList.remove('show'));
+      } else if (ev.kind === 'reverse') {
+        later(ev.t, () => backBeep(ev.dur));
+      } else if (ev.kind === 'screech') {
+        later(ev.t, screech);
+      }
+    });
 
     a1.finished.then(() => {
       if (state.anim !== anim) return;
@@ -416,6 +554,7 @@
     anim.done++;
     setProgress(anim.done, anim.total);
     if (anim.done >= anim.total) finishShow();
+    else anim.timers.push(setTimeout(() => launchNext(anim), speed().gap));
   }
 
   function stopShow() {
@@ -559,6 +698,14 @@
   }
   const honk = () => { tone(440, 0, 0.11, 'square', 0.04); tone(440, 0.16, 0.13, 'square', 0.04); };
   const chime = () => { tone(1046, 0, 0.12, 'triangle', 0.035, 1568); };
+  // 갸우뚱? (올라가는 소리)
+  const huh = () => { tone(392, 0, 0.12, 'triangle', 0.06, 440); tone(440, 0.15, 0.26, 'triangle', 0.06, 880); };
+  // 찾았다! (띵~)
+  const ding = () => { tone(1319, 0, 0.12, 'triangle', 0.06); tone(1760, 0.1, 0.3, 'triangle', 0.06); };
+  // 후진할 때 삐- 삐- 삐-
+  const backBeep = (dur) => {
+    for (let s = 0; s < dur - 0.1; s += 0.38) tone(1040, s, 0.16, 'square', 0.02);
+  };
   const fanfare = () => {
     [523, 659, 784].forEach((f, i) => tone(f, i * 0.13, 0.2, 'triangle', 0.08));
     tone(1047, 0.42, 0.6, 'triangle', 0.08);
@@ -795,8 +942,8 @@
     $('#btnSheet').hidden = true;
     $('#btnArrange').disabled = true;
   }
-  function statusNow(name, emoji) {
-    $('#statusMsg').innerHTML = `<span class="now-emo">${emoji}</span> <b>${esc(name)}</b> 출발! 부릉부릉~`;
+  function statusNow(name, emoji, msg) {
+    $('#statusMsg').innerHTML = `<span class="now-emo">${emoji}</span> <b>${esc(name)}</b> ${esc(msg)}`;
   }
   function statusDone() {
     const n = state.display ? Object.values(state.display.arr.seats).filter(Boolean).length : 0;
@@ -888,7 +1035,8 @@
       return;
     }
     list.innerHTML = st.map((s, i) => {
-      const badge = s.pref === 'front' ? '<span class="badge front">앞</span>' : s.pref === 'back' ? '<span class="badge back">뒤</span>' : '';
+      const badge = s.pref === 'front' ? '<span class="badge front">앞</span>'
+        : s.pref === 'back' ? `<span class="badge back" title="뒷자리 ${s.rank}순위">뒤 ${s.rank}</span>` : '';
       if (state.editingId === s.id) {
         return `<div class="stu editing" data-id="${esc(s.id)}"><span class="no">${i + 1}</span>` +
           `<input class="edit-input" value="${esc(s.name)}" maxlength="20" aria-label="이름 고치기">` +
@@ -941,8 +1089,9 @@
         const on = s.pref === kind;
         const locked = s.pref && !on;
         const tip = locked ? ` title="${s.pref === 'front' ? '앞자리' : '뒷자리'}로 골랐어요 (누르면 옮겨져요)"` : '';
+        const mark = !on ? '' : kind === 'front' ? '⬆️ ' : `<span class="chip-rk">${s.rank}</span>`;
         return `<button type="button" class="chip${on ? ' on' : ''}${locked ? ' locked' : ''}" data-id="${esc(s.id)}" data-kind="${kind}"${tip}>` +
-          `${on ? (kind === 'front' ? '⬆️ ' : '⬇️ ') : ''}${esc(s.name)}</button>`;
+          `${mark}${esc(s.name)}</button>`;
       }).join('')
       : '<div class="empty-list">학생 명단을 먼저 등록해 주세요.</div>');
     $('#frontPicker').innerHTML = chips('front');
@@ -951,17 +1100,74 @@
     const L = layoutCalc();
     const f = st.filter((s) => s.pref === 'front').length;
     const b = st.filter((s) => s.pref === 'back').length;
+
+    // 뒷자리 우선순위 목록
+    const bl = backList(st);
+    if (!bl.length) {
+      $('#backRank').innerHTML = '';
+    } else {
+      const hints = backSeatHints(f, bl.length);
+      $('#backRank').innerHTML =
+        '<div class="rank-head">🏁 뒷자리 우선순위 <small>1순위가 가장 뒷자리에 앉아요. 숫자를 바꾸거나 ▲▼를 눌러 순서를 정해요.</small></div>' +
+        '<ol class="rank-ol">' + bl.map((s, i) =>
+          `<li data-id="${esc(s.id)}">` +
+          `<label class="rk-wrap"><input type="number" class="rk-in" min="1" max="${bl.length}" value="${i + 1}" aria-label="${esc(s.name)} 우선순위">순위</label>` +
+          `<span class="nm">${esc(s.name)}</span>` +
+          (hints ? `<span class="hint">→ ${hints[i]}</span>` : '') +
+          `<button type="button" class="icon-btn" data-move="-1" title="우선순위 올리기"${i === 0 ? ' disabled' : ''}>▲</button>` +
+          `<button type="button" class="icon-btn" data-move="1" title="우선순위 내리기"${i === bl.length - 1 ? ' disabled' : ''}>▼</button>` +
+          '<button type="button" class="icon-btn" data-unback title="뒷자리에서 빼기">✕</button></li>').join('') +
+        '</ol>';
+    }
     $('#frontInfo').innerHTML = !st.length ? '' : f
       ? `앞자리 <b>${f}명</b> 선택 · 맨 앞줄 자리는 ${L.per}석이에요.` +
         (f > L.per ? ` <span class="warn">맨 앞줄이 모자라서 ${f - L.per}명은 둘째 줄부터 앉아요.</span>` : '')
       : '아무도 고르지 않으면 앞자리도 무작위로 정해져요.';
     $('#backInfo').innerHTML = !st.length ? '' : b
-      ? `뒷자리 <b>${b}명</b> 선택 · 맨 뒷줄 자리는 ${L.lastRow}석이에요.` +
+      ? `뒷자리 <b>${b}명</b> 선택 · 1순위부터 마지막 분단 맨 뒷자리에 앉아요. (맨 뒷줄 자리는 ${L.lastRow}석)` +
         (b > L.lastRow ? ` <span class="warn">넘치는 ${b - L.lastRow}명은 바로 앞줄의 마지막 분단부터 앉아요.</span>` : '')
       : '아무도 고르지 않으면 뒷자리도 무작위로 정해져요.';
     $('#restInfo').innerHTML = st.length
       ? `앞자리 ${f}명, 뒷자리 ${b}명이 먼저 앉고 → 나머지 <b>${st.length - f - b}명</b>은 남은 자리에 무작위로 앉아요.`
       : '';
+  }
+
+  // 뒷자리 학생이 앉게 될 자리 안내 (앞자리 학생과 같은 줄에 겹칠 수 있으면 안내하지 않음)
+  function backSeatHints(f, b) {
+    const L = layoutCalc();
+    if (!L.n) return null;
+    const { G, P, R } = L;
+    const usable = (r) => (r === R - 1 ? L.lastRow : L.per);
+    let rem = f, lastFrontRow = -1;
+    for (let r = 0; r < R && rem > 0; r++) { rem -= usable(r); lastFrontRow = r; }
+    rem = b;
+    let firstBackRow = R;
+    for (let r = R - 1; r >= 0 && rem > 0; r--) { rem -= usable(r); firstBackRow = r; }
+    if (f && lastFrontRow >= firstBackRow) return null;
+    const side = (p) => (P === 2 ? [' 왼쪽', ' 오른쪽'][p] : P === 3 ? [' 왼쪽', ' 가운데', ' 오른쪽'][p] : P === 4 ? ` ${p + 1}번째` : '');
+    const seats = [];
+    for (let r = R - 1; r >= 0; r--) {
+      for (let g = G - 1; g >= 0; g--) {
+        for (let p = P - 1; p >= 0; p--) {
+          if (r === R - 1 && g * P + p < L.empty) continue; // 빈자리
+          seats.push(`${g + 1}분단 ${r === R - 1 ? '맨 뒷줄' : `${r + 1}번째 줄`}${side(p)}`);
+        }
+      }
+    }
+    return seats.slice(0, b);
+  }
+
+  // 뒷자리 학생의 우선순위를 pos(1부터)로 옮김
+  function moveRank(id, pos) {
+    const list = backList(state.data.students);
+    const from = list.findIndex((s) => s.id === id);
+    if (from < 0) return;
+    const [s] = list.splice(from, 1);
+    list.splice(clamp(pos - 1, 0, list.length), 0, s);
+    list.forEach((x, i) => { x.rank = i + 1; });
+    save();
+    renderStudentList();
+    renderPickers();
   }
 
   /* ---------------- 명단 입력 ---------------- */
@@ -1088,6 +1294,7 @@
     } else {
       if (s.pref) toast(`${s.name}: ${s.pref === 'front' ? '앞자리' : '뒷자리'} → ${kind === 'front' ? '앞자리' : '뒷자리'}로 옮겼어요`);
       s.pref = kind;
+      if (kind === 'back') s.rank = 1e9; // 새로 고른 학생은 우선순위 맨 끝에 추가
     }
     save();
     renderStudentList();
@@ -1331,6 +1538,29 @@
       const chip = e.target.closest('.chip');
       if (chip) togglePref(chip.dataset.id, chip.dataset.kind);
     }));
+    // 뒷자리 우선순위: ▲▼ 버튼, 숫자 입력, 빼기
+    $('#backRank').addEventListener('click', (e) => {
+      const li = e.target.closest('li[data-id]');
+      if (!li) return;
+      const id = li.dataset.id;
+      const mv = e.target.closest('[data-move]');
+      if (mv) {
+        const cur = backList(state.data.students).findIndex((s) => s.id === id) + 1;
+        moveRank(id, cur + Number(mv.dataset.move));
+      } else if (e.target.closest('[data-unback]')) {
+        togglePref(id, 'back');
+      }
+    });
+    $('#backRank').addEventListener('change', (e) => {
+      if (!e.target.classList.contains('rk-in')) return;
+      const v = parseInt(e.target.value, 10);
+      const id = e.target.closest('li[data-id]').dataset.id;
+      if (Number.isFinite(v)) moveRank(id, v);
+      else renderPickers();
+    });
+    $('#backRank').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && e.target.classList.contains('rk-in')) { e.preventDefault(); e.target.blur(); }
+    });
     $$('[data-clear]').forEach((b) => b.addEventListener('click', () => {
       const kind = b.dataset.clear;
       state.data.students.forEach((s) => { if (s.pref === kind) s.pref = null; });
