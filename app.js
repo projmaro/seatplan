@@ -954,7 +954,7 @@
     $('#btnSheet').hidden = false;
     const btn = $('#btnArrange');
     btn.disabled = false;
-    btn.textContent = '▶️ 다시 플레이';
+    btn.textContent = '🚗 자리배치 시작!'; // 글자는 그대로, 누르면 같은 배치로 다시 재생
   }
 
   // 자리표를 닫으면 주차장을 빈자리로 비움 (배치는 그대로 남아 있어 다시 플레이 가능)
@@ -963,7 +963,7 @@
     state.display.placed = new Set();
     hideBanner(true);
     renderLot();
-    $('#statusMsg').innerHTML = '▶️ <b>다시 플레이</b>를 누르면 같은 자리 배치를 다시 볼 수 있어요!';
+    $('#statusMsg').innerHTML = '🚗 <b>자리배치 시작</b>을 누르면 같은 자리 배치를 다시 볼 수 있어요!';
   }
   function setProgress(done, total) {
     $('#progressBar').style.width = `${total ? (done / total) * 100 : 0}%`;
@@ -1439,7 +1439,7 @@
     // 홈
     $('#btnArrange').addEventListener('click', () => {
       if (!state.data.students.length) { needStudents(true); return; }
-      if (state.display) startShow(state.display.arr, state.display.order); // ▶️ 다시 플레이: 같은 배치 그대로
+      if (state.display) startShow(state.display.arr, state.display.order); // 두 번째부터: 같은 배치 그대로 다시 플레이
       else startShow(getPlan(true)); // 처음: 새로 섞기
     });
     $('#btnSettings').addEventListener('click', () => showView('settings'));
