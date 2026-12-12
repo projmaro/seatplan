@@ -444,15 +444,7 @@ textarea:focus { border-color: var(--pink); border-style: solid; }
   background: #fff; border: 2px solid #e8dcf0; border-radius: 14px; font-size: 1.15rem; white-space: nowrap;
 }
 .pv-emo { font-size: 1.4rem; }
-.pv-seat.front { background: #dcfaf2; border-color: var(--mint); }
-.pv-seat.back { background: #e1f0ff; border-color: var(--sky); }
 .pv-seat.empty { background: transparent; border-style: dashed; color: #b9aac6; font-size: .95rem; }
-.pv-tag {
-  position: absolute; top: -8px; right: -6px; font-size: .72rem; color: #fff;
-  border-radius: 999px; padding: 0 6px; background: var(--mint);
-}
-.pv-seat.back .pv-tag { background: var(--sky); }
-.pv-legend { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px 18px; margin-top: 14px; font-size: 1rem; color: var(--ink-soft); }
 .pv-list { margin-top: 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; text-align: left; }
 .pv-list > div { background: #fff; border-radius: 14px; padding: 10px 14px; border: 2px solid #f0e6f6; font-size: 1.05rem; }
 .pv-list strong { font-weight: normal; display: block; margin-bottom: 4px; }

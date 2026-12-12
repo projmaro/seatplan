@@ -164,14 +164,12 @@
     const colors = shuffle(CAR_COLORS);
     const looks = {};
     const names = {};
-    const prefs = {};
     shuffle(students).forEach((s, i) => {
       const c = colors[i % colors.length];
       looks[s.id] = { emoji: emojis[i % emojis.length], color: c[0], dark: c[1] };
       names[s.id] = s.name;
-      prefs[s.id] = s.pref;
     });
-    return { G, P, R, seats, looks, names, prefs };
+    return { G, P, R, seats, looks, names };
   }
 
   // 설정이 바뀌었는지 확인하는 서명 (이름 수정은 배치를 바꾸지 않음)
@@ -1106,8 +1104,8 @@
   }
 
   /* ---------------- 미리보기 (자리표) ---------------- */
-  // showPrefs: 앞/뒤 지정 표시 여부 (설정 미리보기에서만 표시, 홈 화면 자리표에서는 숨김)
-  function sheetHTML(arr, showPrefs) {
+  // 자리표에는 앞/뒤 지정 여부를 표시하지 않음 (아이들 앞에 띄울 수 있으므로)
+  function sheetHTML(arr) {
     const count = Object.values(arr.seats).filter(Boolean).length;
     let h = `<div class="pv"><p class="pv-sum">총 <b>${count}명</b> · ${arr.G}개 분단 · 한 줄에 ${arr.P}명씩 · 분단마다 ${arr.R}줄</p>` +
       '<div class="pv-board">칠판</div><div class="pv-groups">';
@@ -1122,19 +1120,14 @@
           const id = arr.seats[seatKey(r, g, p)];
           if (!id) { h += '<div class="pv-seat empty">빈자리</div>'; continue; }
           const name = nameOf(arr, id);
-          const pref = showPrefs ? arr.prefs[id] : null;
           members.push(name);
-          h += `<div class="pv-seat ${pref || ''}"><span class="pv-emo">${arr.looks[id].emoji}</span><span>${esc(name)}</span>` +
-            (pref === 'front' ? '<span class="pv-tag">앞</span>' : pref === 'back' ? '<span class="pv-tag">뒤</span>' : '') + '</div>';
+          h += `<div class="pv-seat"><span class="pv-emo">${arr.looks[id].emoji}</span><span>${esc(name)}</span></div>`;
         }
       }
       h += '</div></div>';
       lists.push(`<div><strong style="color:${color}">● ${g + 1}분단 (${members.length}명)</strong>${members.map(esc).join(', ') || '-'}</div>`);
     }
-    h += '</div>' +
-      (showPrefs ? '<div class="pv-legend"><span><i class="lg front"></i>앞자리로 고른 학생</span>' +
-        '<span><i class="lg back"></i>뒷자리로 고른 학생</span><span><i class="lg"></i>무작위</span></div>' : '') +
-      `<div class="pv-list">${lists.join('')}</div></div>`;
+    h += `</div><div class="pv-list">${lists.join('')}</div></div>`;
     return h;
   }
 
@@ -1144,9 +1137,9 @@
       icon: '👀',
       title: '자리 미리보기',
       wide: true,
-      html: sheetHTML(getPlan(false), true),
+      html: sheetHTML(getPlan(false)),
       actions: [
-        { label: '🔀 다시 섞기', cls: 'btn-orange', onClick: () => { $('#modalBody').innerHTML = sheetHTML(getPlan(true), true); toast('새로 섞었어요! 🎲'); } },
+        { label: '🔀 다시 섞기', cls: 'btn-orange', onClick: () => { $('#modalBody').innerHTML = sheetHTML(getPlan(true)); toast('새로 섞었어요! 🎲'); } },
         { label: '🖨️ 인쇄', cls: 'btn-white', onClick: () => window.print() },
         { label: '🏠 이대로 자리 배치하기', cls: 'btn-pink', onClick: () => { closeModal(false); goHomeAndArrange(); } },
         { label: '닫기', cls: 'btn-white' },
@@ -1160,7 +1153,7 @@
       icon: '📋',
       title: '오늘의 자리표',
       wide: true,
-      html: sheetHTML(state.display.arr, false),
+      html: sheetHTML(state.display.arr),
       actions: [
         { label: '🖨️ 인쇄', cls: 'btn-white', onClick: () => window.print() },
         { label: '닫기', cls: 'btn-pink' },
