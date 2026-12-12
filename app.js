@@ -185,7 +185,19 @@
       looks[s.id] = { emoji: emojis[i % emojis.length], color: c[0], dark: c[1] };
       names[s.id] = s.name;
     });
-    return { G, P, R, seats, looks, names };
+    return { G, P, R, seats, looks, names, backIds: back.map((s) => s.id) };
+  }
+
+  // 자동차 출발 순서: 무작위이지만, 뒷자리 학생은 전체의 60% 이상이 자리에 앉은 뒤에 출발
+  const BACK_START_RATIO = 0.6;
+  function departureOrder(arr) {
+    const items = Object.keys(arr.seats).filter((k) => arr.seats[k]).map((k) => ({ key: k, id: arr.seats[k] }));
+    const backSet = new Set(arr.backIds || []);
+    const others = shuffle(items.filter((it) => !backSet.has(it.id)));
+    const backs = items.filter((it) => backSet.has(it.id));
+    const minBefore = Math.ceil(items.length * BACK_START_RATIO);
+    // 앞쪽 minBefore 대는 뒷자리가 아닌 학생만 (모자라면 뒷자리가 아닌 학생 전부)
+    return [...others.slice(0, minBefore), ...shuffle([...others.slice(minBefore), ...backs])];
   }
 
   // 설정이 바뀌었는지 확인하는 서명 (이름 수정은 배치를 바꾸지 않음)
@@ -279,17 +291,23 @@
     const M = px(U.M);
     let h = `<div class="asphalt" style="left:${M}px;top:${M}px;width:${geo.lotW - 2 * M}px;height:${geo.lotH - 2 * M}px"></div>`;
 
-    // 칠판 + 선생님 책상
+    // 선생님 책상(왼쪽 위) + 칠판(가운데, 책상과 겹치지 않게)
     const innerW = geo.lotW - 2 * M;
-    const bw = Math.min(innerW * 0.56, px(6));
     const bh = px(U.BOARD - 0.1);
-    const bx = (geo.lotW - bw) / 2;
     const by = M + px(0.07);
-    h += `<div class="board" style="left:${bx}px;top:${by}px;width:${bw}px;height:${bh}px">칠판</div>`;
     const tw = px(1.05), th = px(0.4);
-    if (bx + bw + px(0.25) + tw < geo.lotW - M - px(0.1)) {
-      h += `<div class="teacher" style="left:${bx + bw + px(0.25)}px;top:${by + (bh - th) / 2}px;width:${tw}px;height:${th}px">🍎 선생님</div>`;
+    const tx = M + px(0.18);
+    const boardMinX = tx + tw + px(0.2);
+    const boardMaxX = geo.lotW - M - px(0.18);
+    const showDesk = boardMaxX - boardMinX >= px(0.9); // 너무 좁은 교실이면 책상은 생략
+    let bw = Math.min(innerW * 0.56, px(6));
+    let bx = (geo.lotW - bw) / 2;
+    if (showDesk) {
+      bw = Math.min(bw, boardMaxX - boardMinX);
+      bx = clamp((geo.lotW - bw) / 2, boardMinX, boardMaxX - bw);
+      h += `<div class="teacher" style="left:${tx}px;top:${by + (bh - th) / 2}px;width:${tw}px;height:${th}px">🍎 선생님</div>`;
     }
+    h += `<div class="board" style="left:${bx}px;top:${by}px;width:${bw}px;height:${bh}px">칠판</div>`;
 
     // 분단 이름표
     for (let g = 0; g < G; g++) {
@@ -344,8 +362,8 @@
   function startShow(arr, replayOrder) {
     stopShow();
     hideBanner(true);
-    const items = Object.keys(arr.seats).filter((k) => arr.seats[k]).map((k) => ({ key: k, id: arr.seats[k] }));
-    const order = replayOrder && replayOrder.length === items.length ? replayOrder : shuffle(items); // 출발 순서는 무작위
+    const seatedCount = Object.values(arr.seats).filter(Boolean).length;
+    const order = replayOrder && replayOrder.length === seatedCount ? replayOrder : departureOrder(arr);
     state.display = { arr, placed: new Set(), order };
     renderLot();
     const anim = { timers: [], movers: new Map(), total: order.length, done: 0, order, next: 0 };

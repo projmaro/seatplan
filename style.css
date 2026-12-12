@@ -492,11 +492,11 @@ textarea:focus { border-color: var(--pink); border-style: solid; }
 
 /* ---------- 알림 ---------- */
 .toast {
-  position: fixed; left: 50%; top: 40px; z-index: 200;
+  position: fixed; left: 50%; bottom: 140px; z-index: 200;
   display: flex; align-items: center; gap: 12px;
   background: #4b3a5a; color: #fff; padding: 12px 22px; border-radius: 999px; font-size: 1.1rem;
   box-shadow: 0 8px 24px rgba(0, 0, 0, .25);
-  opacity: 0; transform: translate(-50%, -30px); pointer-events: none; transition: all .25s;
+  opacity: 0; transform: translate(-50%, 30px); pointer-events: none; transition: all .25s;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 .toast-btn { border: 0; cursor: pointer; background: var(--yellow); color: var(--ink); border-radius: 999px; padding: 4px 12px; font-size: .95rem; }
