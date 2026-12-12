@@ -340,13 +340,14 @@
   /* =========================================================
      자동차 애니메이션
      ========================================================= */
-  function startShow(arr) {
+  // replayOrder: 다시 플레이할 때 지난번과 같은 출발 순서
+  function startShow(arr, replayOrder) {
     stopShow();
     hideBanner(true);
-    state.display = { arr, placed: new Set() };
-    renderLot();
     const items = Object.keys(arr.seats).filter((k) => arr.seats[k]).map((k) => ({ key: k, id: arr.seats[k] }));
-    const order = shuffle(items); // 출발 순서는 무작위
+    const order = replayOrder && replayOrder.length === items.length ? replayOrder : shuffle(items); // 출발 순서는 무작위
+    state.display = { arr, placed: new Set(), order };
+    renderLot();
     const anim = { timers: [], movers: new Map(), total: order.length, done: 0, order, next: 0 };
     state.anim = anim;
     statusRun(anim.total);
@@ -953,7 +954,16 @@
     $('#btnSheet').hidden = false;
     const btn = $('#btnArrange');
     btn.disabled = false;
-    btn.textContent = '🔄 다시 자리배치';
+    btn.textContent = '▶️ 다시 플레이';
+  }
+
+  // 자리표를 닫으면 주차장을 빈자리로 비움 (배치는 그대로 남아 있어 다시 플레이 가능)
+  function clearLot() {
+    if (!state.display || state.anim) return;
+    state.display.placed = new Set();
+    hideBanner(true);
+    renderLot();
+    $('#statusMsg').innerHTML = '▶️ <b>다시 플레이</b>를 누르면 같은 자리 배치를 다시 볼 수 있어요!';
   }
   function setProgress(done, total) {
     $('#progressBar').style.width = `${total ? (done / total) * 100 : 0}%`;
@@ -1365,6 +1375,7 @@
         { label: '🖨️ 인쇄', cls: 'btn-white', onClick: () => window.print() },
         { label: '닫기', cls: 'btn-pink' },
       ],
+      onClose: clearLot, // 닫기(✕, Esc 포함) → 주차장은 빈자리로
     });
   }
 
@@ -1428,7 +1439,8 @@
     // 홈
     $('#btnArrange').addEventListener('click', () => {
       if (!state.data.students.length) { needStudents(true); return; }
-      startShow(getPlan(true)); // 누를 때마다 새로 섞기
+      if (state.display) startShow(state.display.arr, state.display.order); // ▶️ 다시 플레이: 같은 배치 그대로
+      else startShow(getPlan(true)); // 처음: 새로 섞기
     });
     $('#btnSettings').addEventListener('click', () => showView('settings'));
     $('#btnSkip').addEventListener('click', skipShow);
