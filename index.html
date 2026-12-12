@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>오늘은 자리바꾸는 날</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚗</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ===================== 홈 화면 ===================== -->
+<section id="home" class="view active">
+  <div class="sky" aria-hidden="true">
+    <div class="cloud c1"></div>
+    <div class="cloud c2"></div>
+    <div class="cloud c3"></div>
+    <div class="sun">☀️</div>
+  </div>
+  <div class="bunting" id="bunting" aria-hidden="true"></div>
+
+  <header class="home-header">
+    <div class="title-row">
+      <span class="deco wiggle" aria-hidden="true">🚗</span>
+      <h1 class="title" id="title" aria-label="오늘은 자리바꾸는 날">오늘은 자리바꾸는 날</h1>
+      <span class="deco wiggle d2" aria-hidden="true">🎈</span>
+    </div>
+    <div class="toolbar">
+      <button type="button" id="btnArrange" class="btn btn-pink btn-big">🚗 자리배치 시작!</button>
+      <button type="button" id="btnSettings" class="btn btn-mint">⚙️ 설정</button>
+      <div class="speed" role="group" aria-label="속도">
+        <button type="button" data-speed="slow" title="천천히">🐢 천천히</button>
+        <button type="button" data-speed="normal" title="보통">🚗 보통</button>
+        <button type="button" data-speed="fast" title="빠르게">🚀 빠르게</button>
+      </div>
+      <button type="button" id="btnMusic" class="btn btn-white btn-round" title="배경음악 켜기/끄기">🎵</button>
+      <button type="button" id="btnSound" class="btn btn-white btn-round" title="자동차 효과음 켜기/끄기">🔊</button>
+      <button type="button" id="btnFull" class="btn btn-white btn-round" title="전체 화면">⛶</button>
+    </div>
+  </header>
+
+  <div class="status" id="status">
+    <div class="status-msg" id="statusMsg"></div>
+    <div class="progress" id="progress" hidden>
+      <div class="bar"><i id="progressBar"></i></div>
+      <span id="progressText">0 / 0</span>
+    </div>
+    <button type="button" class="btn btn-orange btn-sm" id="btnSkip" hidden>⏩ 바로 보기</button>
+    <button type="button" class="btn btn-purple btn-sm" id="btnSheet" hidden>📋 자리표 보기</button>
+  </div>
+
+  <main class="lot-wrap" id="lotWrap">
+    <div class="lot" id="lot"></div>
+    <div class="done-banner" id="doneBanner" hidden>
+      <div class="done-emo">🎉</div>
+      <div class="done-title">자리 배치 완료!</div>
+      <div class="done-sub">새 자리에서도 사이좋게 지내요 💕</div>
+    </div>
+  </main>
+</section>
+
+<!-- ===================== 설정 화면 ===================== -->
+<section id="settings" class="view">
+  <div class="set-wrap">
+    <header class="set-header">
+      <h2>⚙️ 자리 배치 설정</h2>
+      <p>1번부터 차례대로 정하고, 맨 아래 <b>홈으로</b> 버튼을 누르면 자리 배치가 시작돼요! <span class="saved">(입력한 내용은 자동으로 저장돼요 💾)</span></p>
+    </header>
+
+    <!-- 1. 명단 입력 -->
+    <div class="card" id="secInput">
+      <h3><span class="num">1</span> 학생 명단 입력하기</h3>
+      <p class="help">이름을 <b>한 줄에 한 명씩</b> 적어 주세요. (쉼표로 나눠 적어도 돼요)</p>
+      <textarea id="nameInput" rows="6" placeholder="김하늘&#10;이바다&#10;박구름&#10;..."></textarea>
+      <div class="row">
+        <button type="button" class="btn btn-pink" id="btnAddNames">➕ 명단에 추가</button>
+        <button type="button" class="btn" id="btnFile">📂 txt 파일 불러오기</button>
+        <input type="file" id="fileInput" accept=".txt,text/plain" hidden>
+        <span class="help small">메모장(.txt) 파일에 한 줄에 한 명씩 적어서 올려 주세요. 파일을 여기로 끌어다 놓아도 돼요.</span>
+      </div>
+    </div>
+
+    <!-- 2. 명단 목록 -->
+    <div class="card" id="secList">
+      <h3><span class="num">2</span> 우리 반 학생 명단 <span class="count" id="countBadge">0명</span></h3>
+      <p class="help">✏️ 버튼으로 이름을 고치고, 🗑️ 버튼으로 지울 수 있어요.</p>
+      <div id="studentList" class="student-list"></div>
+      <div class="row">
+        <button type="button" class="btn btn-white btn-sm" id="btnExport">💾 명단 txt로 저장</button>
+        <button type="button" class="btn btn-danger btn-sm" id="btnClearAll">🗑️ 전체 삭제</button>
+      </div>
+    </div>
+
+    <!-- 3. 자리 모양 -->
+    <div class="card" id="secLayout">
+      <h3><span class="num">3</span> 자리 모양 정하기</h3>
+      <div class="layout-inputs">
+        <div class="stepper">
+          <span class="lbl">분단 수</span>
+          <button type="button" data-step="groups:-1" aria-label="분단 수 줄이기">−</button>
+          <input type="number" id="inGroups" min="1" max="8" inputmode="numeric">
+          <button type="button" data-step="groups:1" aria-label="분단 수 늘리기">＋</button>
+          <span>개 분단</span>
+        </div>
+        <div class="stepper">
+          <span class="lbl">분단별 학생 수</span>
+          <button type="button" data-step="perRow:-1" aria-label="분단별 학생 수 줄이기">−</button>
+          <input type="number" id="inPerRow" min="1" max="4" inputmode="numeric">
+          <button type="button" data-step="perRow:1" aria-label="분단별 학생 수 늘리기">＋</button>
+          <span>명씩 (한 줄에 나란히)</span>
+        </div>
+      </div>
+      <p class="info" id="layoutInfo"></p>
+      <div class="mini" id="miniMap"></div>
+    </div>
+
+    <!-- 4. 앞자리 -->
+    <div class="card" id="secFront">
+      <h3><span class="num">4</span> 앞자리 학생 고르기 <small>(선택)</small>
+        <button type="button" class="btn btn-white btn-sm push-right" data-clear="front">선택 모두 해제</button></h3>
+      <p class="help">눌러서 고른 학생은 <b>각 분단의 맨 앞자리</b>에 먼저 앉아요.</p>
+      <div id="frontPicker" class="chips"></div>
+      <p class="info" id="frontInfo"></p>
+    </div>
+
+    <!-- 5. 뒷자리 -->
+    <div class="card" id="secBack">
+      <h3><span class="num">5</span> 뒷자리 학생 고르기 <small>(선택)</small>
+        <button type="button" class="btn btn-white btn-sm push-right" data-clear="back">선택 모두 해제</button></h3>
+      <p class="help">눌러서 고른 학생은 <b>마지막 분단 맨 뒷자리부터</b> 차례로 앉아요.</p>
+      <div id="backPicker" class="chips"></div>
+      <p class="info" id="backInfo"></p>
+    </div>
+
+    <!-- 6. 나머지 -->
+    <div class="card" id="secRest">
+      <h3><span class="num">6</span> 나머지 학생은 무작위로! 🎲</h3>
+      <p class="help">앞자리·뒷자리 학생이 먼저 앉고 나면, 나머지 친구들은 남은 가운데 자리에 무작위로 앉아요.</p>
+      <p class="info" id="restInfo"></p>
+    </div>
+
+    <!-- 7. 미리보기 -->
+    <div class="card center" id="secPreview">
+      <h3><span class="num">7</span> 미리보기</h3>
+      <p class="help">분단별로 누가 어디에 앉는지 미리 확인할 수 있어요.</p>
+      <button type="button" class="btn btn-purple btn-big" id="btnPreview">👀 자리 미리보기</button>
+    </div>
+
+    <!-- 8. 홈으로 -->
+    <div class="card center final" id="secGo">
+      <h3><span class="num">8</span> 자리 배치 시작</h3>
+      <p class="help">홈 화면으로 가서 친구들이 자동차를 타고 자리를 찾아가요!</p>
+      <button type="button" class="btn btn-pink btn-huge" id="btnGoHome">🏠 홈으로 가서 자리 배치하기!</button>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 공통: 팝업 / 알림 / 꽃가루 ===================== -->
+<div class="modal" id="modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true">
+    <button type="button" class="modal-x" id="modalX" aria-label="닫기">✕</button>
+    <div id="modalHead"></div>
+    <div id="modalBody"></div>
+    <div class="modal-actions" id="modalActions"></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div id="confetti" aria-hidden="true"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
