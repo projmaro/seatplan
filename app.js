@@ -981,7 +981,7 @@
     state.display.placed = new Set();
     hideBanner(true);
     renderLot();
-    $('#statusMsg').innerHTML = '🚗 <b>자리배치 시작</b>을 누르면 같은 자리 배치를 다시 볼 수 있어요!';
+    $('#statusMsg').innerHTML = '🚗 <b>자리배치 시작</b>을 누르면 자리배치 결과를 볼 수 있어요';
   }
   function setProgress(done, total) {
     $('#progressBar').style.width = `${total ? (done / total) * 100 : 0}%`;
